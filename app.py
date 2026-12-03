@@ -1529,6 +1529,14 @@ def api_add_download():
         return jsonify({"ok": False, "error": "Calidad de video no válida."}), 400
 
     try:
+        if payload.get('direct') is True:
+            from yt_dlp.extractor.youtube import YoutubeIE
+
+            video_id = YoutubeIE.get_temp_id(str(payload['url']).strip()) if source == 'YouTube' else None
+            if not video_id:
+                raise ValueError('Pega un enlace de video de YouTube. Para listas y canales, usa su apartado.')
+            payload.update(url=f'https://www.youtube.com/watch?v={video_id}', video_id=video_id,
+                           title=f'YouTube · {video_id}')
         if source == 'YouTube':
             payload['browser'] = validate_youtube_session(payload.get('browser') or '')
         payload['advanced'] = validate_options(payload)

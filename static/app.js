@@ -145,7 +145,10 @@ function selectSource(source) {
   $("#urlLabel").textContent = `Enlaces de ${platformNames[source]}`;
   $("#videoUrl").placeholder = platformExamples[source] + "\nPega varios enlaces, uno por línea";
   $("#sourceMark").src = `/static/icons/${source}.png`;
-  $("#sourceHelp").textContent = source === 'twitch'
+  const direct = source === 'youtube';
+  $('#batchTitle').textContent = direct ? 'Descarga directa' : 'Descargar varios enlaces';
+  $('#batchStart').textContent = direct ? 'Descargar ahora' : 'Añadir enlaces a la cola';
+  $("#sourceHelp").textContent = direct ? 'Pega un enlace de video por línea. Puedes descargar directamente o analizar para ver las pistas y calidades.' : source === 'twitch'
     ? 'Pega un enlace a un clip de Twitch. Puedes añadir varios clips a la cola.'
     : 'Un enlace: Analizar video. Varios enlaces: elige las opciones de abajo y pulsa «Añadir enlaces a la cola».';
   for (const panel of $$("[data-site-session]")) panel.classList.toggle("hidden", panel.dataset.siteSession !== source);

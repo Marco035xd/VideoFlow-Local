@@ -45,6 +45,7 @@ for (const path of ['static/app.js','static/extensions.js']) vm.runInContext(fs.
 vm.runInContext(`
   api = fixtureApi;
   toast = () => {};
+  navigate = page => { state.currentPage = page; };
   loadDownloads = async () => {};
   globalThis.browserForSource = source => source === 'instagram' ? 'firefox' : '';
   globalThis.setDownloadSessionBusy = () => {};
@@ -68,6 +69,8 @@ async function batch(source, links, maximum, folder) {
   await batch('youtube', [youtube, youtube, 'https://youtube.com/watch?v=b', tiktok], '720', 'C:/Downloads');
   assert.equal(downloads.length, 2);
   assert(downloads.every(item => item.quality === '720' && item.folder === 'C:/Downloads'));
+  assert(downloads.every(item => item.direct && item.browser === ''));
+  assert.equal(analyze.length, 0, 'YouTube downloads do not require a preliminary analysis');
   assert.equal(field('#videoUrl').value, tiktok);
 
   const reddit = 'https://redd.it/sample';
@@ -81,5 +84,5 @@ async function batch(source, links, maximum, folder) {
   await batch('instagram', [reel], '1080', 'C:/Instagram');
   assert.deepEqual([downloads[3].url, downloads[3].quality, downloads[3].browser], [reel, '960', 'firefox']);
   assert.equal(field('#videoUrl').value, '');
-  console.log('OK: lotes por plataforma, deduplicación, destinos, resolución original y sesión elegida.');
+  console.log('OK: descarga directa de YouTube, lotes por plataforma, deduplicación, destinos, resolución original y sesión elegida.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

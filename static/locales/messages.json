@@ -3363,5 +3363,9 @@
   "Proyección a partir de {0} videos.": ["Projected from {0} videos.", "Projeção baseada em {0} vídeos."],
   "El tamaño final puede variar.": ["The final size may vary.", "O tamanho final pode variar."],
   "Volver a calcular": ["Recalculate", "Calcular novamente"],
-  "La estimación ya no está disponible.": ["The estimate is no longer available.", "A estimativa não está mais disponível."]
+  "La estimación ya no está disponible.": ["The estimate is no longer available.", "A estimativa não está mais disponível."],
+  "Descarga directa": ["Direct download", "Download direto"],
+  "Descargar ahora": ["Download now", "Baixar agora"],
+  "Pega un enlace de video por línea. Puedes descargar directamente o analizar para ver las pistas y calidades.": ["Paste one video link per line. Download directly or analyze to see available tracks and quality options.", "Cole um link de vídeo por linha. Baixe diretamente ou analise para ver as faixas e opções de qualidade."],
+  "Pega un enlace de video de YouTube. Para listas y canales, usa su apartado.": ["Paste a YouTube video link. Use Playlists & channels for collections.", "Cole um link de vídeo do YouTube. Use Listas e canais para coleções."]
 }

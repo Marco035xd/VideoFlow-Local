@@ -142,17 +142,18 @@
                 <textarea id="videoUrl" rows="4" autocomplete="off" spellcheck="false" placeholder="Pega uno o varios enlaces, uno por línea" aria-describedby="sourceHelp"></textarea>
                 <button id="pasteButton" class="text-button" type="button">Pegar</button>
               </div>
-              <button id="analyzeButton" class="primary-button" type="button">
+              <button id="analyzeButton" class="secondary-button" type="button">
                 <span class="button-label">Analizar video</span>
                 <span class="button-loader" aria-hidden="true"></span>
               </button>
             </div>
-            <div id="sourceHelp" class="input-help"><span>ⓘ</span> Añade los videos que necesites.</div>
+            <div id="sourceHelp" class="input-help">Pega un enlace de video por línea. Puedes descargar directamente o analizar para ver las pistas y calidades.</div>
             <p id="analysisStatus" class="field-hint hidden" role="status" aria-live="polite"></p>
-            <div id="youtubeNotice" class="facebook-options">
-              <label class="form-field" for="youtubeBrowser"><span>Sesión de YouTube (opcional)</span></label>
+            <details id="youtubeNotice" class="facebook-options youtube-session">
+              <summary id="youtubeSessionLabel">Sesión de YouTube (opcional)</summary>
+              <div class="youtube-session-fields">
               <div class="youtube-session-row">
-                <select id="youtubeBrowser" aria-describedby="youtubeSessionHelp">
+                <select id="youtubeBrowser" aria-labelledby="youtubeSessionLabel" aria-describedby="youtubeSessionHelp">
                   <option value="">Sin sesión · videos públicos</option>
                   <option value="brave">Usar sesión de Brave</option>
                   <option value="chrome">Usar sesión de Chrome</option>
@@ -166,7 +167,8 @@
               <small id="youtubeSessionHelp">Abre el video e inicia sesión en el navegador elegido. Si Windows impide leer sus cookies, usa Firefox o un archivo cookies.txt.</small>
               <small>Se aplica al análisis, las descargas y las listas de YouTube. La sesión solo se lee cuando la eliges.</small>
               <small id="youtubeCookieHelp" class="hidden">Usa un archivo en formato Netscape. Su contenido permanece en memoria durante esta sesión de la app; no se modifica el archivo original.</small>
-            </div>
+              </div>
+            </details>
             {% for key in ['facebook', 'reddit', 'instagram', 'x', 'twitch'] %}
             {% set platform = platforms[key] %}
             <div class="facebook-options hidden" data-site-session="{{ key }}">
@@ -181,6 +183,22 @@
               <small>Si el sitio solicita iniciar sesión, abre el video en el navegador elegido y vuelve a analizar.</small>
             </div>
             {% endfor %}
+          </section>
+
+          <section class="panel batch-panel">
+            <div class="section-heading">
+              <h3 id="batchTitle">Descarga directa</h3>
+              <button id="batchStart" class="primary-button" type="button">Descargar ahora</button>
+            </div>
+            <div class="field-grid three-fields">
+              <label class="form-field"><span>Contenido</span><select id="batchMode"><option value="video_audio">Video y audio</option><option value="video_only">Solo video</option><option value="audio">Solo audio</option></select></label>
+              <label class="form-field"><span>Formato</span><select id="batchFormat"></select></label>
+              <label class="form-field" id="batchVideoQualityField"><span>Calidad máxima de video</span><select id="batchVideoQuality"><option>360</option><option>480</option><option selected>720</option><option>1080</option><option>1440</option><option>2160</option><option>4320</option><option value="0">Mejor disponible</option></select></label>
+              <label class="form-field hidden" id="batchAudioQualityField"><span>Audio (kbps)</span><select id="batchAudioQuality"><option>128</option><option selected>192</option><option>320</option></select></label>
+            </div>
+            <div class="form-field"><label for="batchDestination">Carpeta de esta plataforma</label><div class="folder-input"><input id="batchDestination" type="text" readonly><button id="batchFolder" class="secondary-button" type="button">Elegir carpeta</button></div></div>
+            <p id="batchConcurrency"></p>
+            <div id="batchResults" class="job-results" aria-live="polite"></div>
           </section>
 
           <section id="videoResult" class="panel video-result hidden">
@@ -268,17 +286,6 @@
           </section>
 
           <section class="panel batch-panel">{% from 'advanced_options.html' import options %}<h3>Opciones de descarga</h3><p>Para el video analizado o para el lote de enlaces de esta página.</p>{{ options('download') }}</section>
-          <section class="panel batch-panel">
-            <h3>Descargar varios enlaces</h3><p>Pega varios enlaces de la plataforma elegida, uno por línea. Se guardarán en su carpeta habitual. Los enlaces repetidos se omiten.</p>
-            <div class="field-grid three-fields">
-              <label class="form-field"><span>Contenido</span><select id="batchMode"><option value="video_audio">Video y audio</option><option value="video_only">Solo video</option><option value="audio">Solo audio</option></select></label><label class="form-field"><span>Formato</span><select id="batchFormat"></select></label>
-              <label class="form-field"><span>Calidad máxima de video</span><select id="batchVideoQuality"><option>360</option><option>480</option><option selected>720</option><option>1080</option><option>1440</option><option>2160</option><option>4320</option><option value="0">Mejor disponible</option></select></label>
-              <label class="form-field"><span>Audio (kbps)</span><select id="batchAudioQuality"><option>128</option><option selected>192</option><option>320</option></select></label>
-            </div>
-            <div class="form-field"><label for="batchDestination">Carpeta de esta plataforma</label><div class="folder-input"><input id="batchDestination" type="text" readonly><button id="batchFolder" class="secondary-button" type="button">Elegir carpeta</button></div></div>
-            <p id="batchConcurrency"></p><button id="batchStart" class="primary-button" type="button">Añadir enlaces a la cola</button>
-            <div id="batchResults" class="job-results" aria-live="polite"></div>
-          </section>
           <section class="quick-features">
             <article><span>⚡</span><div><strong>Concurrencia a tu medida</strong><small>Configura la cantidad de trabajos activos.</small></div></article>
             <article><span>◫</span><div><strong>Tamaño estimado</strong><small>Revisa el peso antes de comenzar.</small></div></article>

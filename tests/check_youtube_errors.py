@@ -71,6 +71,24 @@ def main():
                 assert task['error'] == analysis_errors[task['video_id']], task
                 assert task['diagnostic'] == 'access', task
 
+            direct = dict(direct=True, mode='audio', format='mp3', quality='192', folder=directory)
+            for collection in (playlist, 'https://www.youtube.com/@example/videos'):
+                response = client.post('/api/downloads', json=dict(direct, url=collection))
+                assert response.status_code == 400 and 'listas y canales' in response.json['error']
+            original = 'https://youtu.be/DDDDDDDDDDD?list=PLfixture'
+            response = client.post('/api/downloads', json=dict(direct, url=original))
+            assert response.status_code == 201, response.json
+            queued = response.json['download']
+            assert queued['url'] == 'https://www.youtube.com/watch?v=DDDDDDDDDDD'
+            assert queued['original_url'] == original and queued['mode'] == 'audio'
+            deadline = time.monotonic() + 8
+            while time.monotonic() < deadline:
+                direct_job = next(task for task in client.get('/api/downloads').json['downloads'] if task['id'] == queued['id'])
+                if direct_job['can_retry']:
+                    break
+                time.sleep(.05)
+            assert direct_job['error'] == analysis_errors['DDDDDDDDDDD'], direct_job
+
         # An archived error created by an older version uses the same message when restored.
         old_job = app.download_manager.get(next(task['id'] for task in downloads if task['video_id'] == 'BBBBBBBBBBB'))
         old_job.error, old_job.diagnostic = cases['BBBBBBBBBBB'][0], ''

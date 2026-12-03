@@ -74,6 +74,7 @@ function initYouTubeSession() {
   $('#collectionSessionSettings').onclick = () => {
     navigate('home');
     selectSource('youtube');
+    $('#youtubeNotice').open = true;
     $('#youtubeNotice').scrollIntoView({behavior: 'smooth', block: 'center'});
     $('#youtubeBrowser').focus({preventScroll: true});
   };

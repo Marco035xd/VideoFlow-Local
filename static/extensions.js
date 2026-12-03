@@ -61,6 +61,8 @@ async function batchDownload() {
   const format = $('#batchFormat').value;
   const videoQuality = Number($('#batchVideoQuality').value);
   const audioQuality = $('#batchAudioQuality').value;
+  const direct = source === 'youtube';
+  const advanced = advancedOptions();
   let browser;
   try { browser = browserForSource(source); }
   catch (error) { toast('Revisa la sesión', error.message, 'error'); return; }
@@ -76,24 +78,40 @@ async function batchDownload() {
     for (const url of urls) {
       try {
         if (sourceForLink(url) !== source) throw new Error('El enlace no corresponde a la plataforma seleccionada.');
-        resultLine('#batchResults', url, 'Analizando…');
-        const {video} = await api('/api/analyze', {method:'POST',body:JSON.stringify({url,browser})});
-        const heights = video.video_options.map(o=>Number(o.value)).filter(v=>v>0 && (!videoQuality || v<=videoQuality));
-        if (mode !== 'audio' && videoQuality && !heights.length) throw new Error('No hay calidad disponible dentro del máximo elegido.');
-        await api('/api/downloads',{method:'POST',body:JSON.stringify({url:video.url, original_url:url, title:video.title, video_id:video.id, thumbnail:video.thumbnail, duration:video.duration, folder, mode, format, quality:mode==='audio'?(['mp3','ogg'].includes(format)?audioQuality:'0'):String(videoQuality ? Math.max(...heights) : 0),browser,advanced:advancedOptions()})});
+        let video = {url, title:url};
+        let maximum = videoQuality;
+        if (!direct) {
+          resultLine('#batchResults', url, 'Analizando…');
+          ({video} = await api('/api/analyze', {method:'POST',body:JSON.stringify({url,browser})}));
+          const heights = video.video_options.map(o=>Number(o.value)).filter(v=>v>0 && (!videoQuality || v<=videoQuality));
+          if (mode !== 'audio' && videoQuality && !heights.length) throw new Error('No hay calidad disponible dentro del máximo elegido.');
+          if (videoQuality && heights.length) maximum = Math.max(...heights);
+        }
+        const quality = mode === 'audio' ? (['mp3','ogg'].includes(format) ? audioQuality : '0') : String(maximum);
+        await api('/api/downloads',{method:'POST',body:JSON.stringify({url:video.url, original_url:url, title:video.title, video_id:video.id, thumbnail:video.thumbnail, duration:video.duration, folder, mode, format, quality, browser, advanced, direct})});
         resultLine('#batchResults', video.title, 'Añadido a la cola');
       } catch(error) { failed.push(url); resultLine('#batchResults', url, error.message); }
     }
     platformDrafts[source] = failed.join('\n');
     if (state.source === source) $('#videoUrl').value = platformDrafts[source];
     await loadDownloads();
+    if (direct && !failed.length && state.currentPage === 'home') navigate('downloads');
     toast('Lote procesado', `${urls.length-failed.length} añadidos; ${failed.length} pendientes de revisar.`, failed.length?'info':'success');
   } finally { setDownloadSessionBusy(false); $('#analyzeButton').disabled = false; $('#batchStart').disabled = false; $('#videoUrl').readOnly=false; $$('.source-tab').forEach(b=>b.disabled=false); $('#pasteButton').disabled=false; }
 }
 function initExtensions() {
   syncBatchDestination();
-  const batchFormats=()=>{ $('#batchFormat').replaceChildren(...formatChoices[$('#batchMode').value].filter(([v])=>v!=='vob').map(([v,l])=>new Option(l,v))); };
+  const batchQuality = () => {
+    const audio = $('#batchMode').value === 'audio';
+    $('#batchVideoQualityField').classList.toggle('hidden', audio);
+    $('#batchAudioQualityField').classList.toggle('hidden', !audio || !['mp3', 'ogg'].includes($('#batchFormat').value));
+  };
+  const batchFormats=()=>{
+    $('#batchFormat').replaceChildren(...formatChoices[$('#batchMode').value].filter(([v])=>v!=='vob').map(([v,l])=>new Option(l,v)));
+    batchQuality();
+  };
   $('#batchMode').onchange=batchFormats;batchFormats();
+  $('#batchFormat').onchange=batchQuality;
   $('#settingsRate').value = state.settings.rate_limit_kbps || 0;
   $('#settingsRetries').value = state.settings.retry_count ?? 5;
   $('#settingsYouTubeConnection').value = state.settings.youtube_connection || 'auto';
