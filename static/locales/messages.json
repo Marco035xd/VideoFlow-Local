@@ -3367,5 +3367,6 @@
   "Descarga directa": ["Direct download", "Download direto"],
   "Descargar ahora": ["Download now", "Baixar agora"],
   "Pega un enlace de video por línea. Puedes descargar directamente o analizar para ver las pistas y calidades.": ["Paste one video link per line. Download directly or analyze to see available tracks and quality options.", "Cole um link de vídeo por linha. Baixe diretamente ou analise para ver as faixas e opções de qualidade."],
-  "Pega un enlace de video de YouTube. Para listas y canales, usa su apartado.": ["Paste a YouTube video link. Use Playlists & channels for collections.", "Cole um link de vídeo do YouTube. Use Listas e canais para coleções."]
+  "Pega un enlace de video de YouTube. Para listas y canales, usa su apartado.": ["Paste a YouTube video link. Use Playlists & channels for collections.", "Cole um link de vídeo do YouTube. Use Listas e canais para coleções."],
+  "Preparando MP4 para edición": ["Preparing MP4 for editing", "Preparando MP4 para edição"]
 }

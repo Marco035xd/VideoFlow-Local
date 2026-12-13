@@ -60,6 +60,15 @@ with tempfile.TemporaryDirectory(prefix='videoflow-social-') as directory:
             command += ['-f', 'lavfi', '-i', 'sine=frequency=220:duration=1']
         subprocess.run([*command, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', str(root / name)], check=True)
 
+    # An MP4 extension can still contain VP9 and Opus, with variable frame timing.
+    for fixture_format in ('mp4', 'webm'):
+        subprocess.run([app.find_tool('ffmpeg'), '-v', 'error', '-f', 'lavfi',
+                        '-i', 'testsrc2=size=256x454:rate=24:duration=1',
+                        '-f', 'lavfi', '-i', 'sine=frequency=440:duration=1',
+                        '-vf', 'select=not(eq(mod(n\\,5)\\,2))', '-fps_mode', 'vfr',
+                        '-c:v', 'libvpx-vp9', '-c:a', 'libopus', str(root / f'vp9-opus.{fixture_format}')], check=True)
+    (root / 'example.es.srt').write_text('1\n00:00:00,100 --> 00:00:00,800\nVideoFlow\n', encoding='utf-8')
+
     with ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietServer, directory=directory)) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         base_url = f'http://127.0.0.1:{server.server_port}'
@@ -81,11 +90,15 @@ with tempfile.TemporaryDirectory(prefix='videoflow-social-') as directory:
                     self.raise_no_formats('There is no video in this post', expected=True)
                 source = app.source_for_url(url)
                 audio = source != 'Reddit'
+                incompatible = source in {'Instagram', 'X'}
+                ext = 'webm' if source == 'X' else 'mp4'
+                name = f'vp9-opus.{ext}' if incompatible else 'with-audio.mp4' if audio else 'silent.mp4'
                 info = {
                     'id':'first', 'title':f'{source} fixture', 'duration':1,
-                    'formats':[{'url':base_url + ('/with-audio.mp4' if audio else '/silent.mp4'),
-                                'width':256, 'height':454, 'format_id':'original', 'ext':'mp4',
-                                'vcodec':'h264', 'acodec':'aac' if audio else 'none'}],
+                    'formats':[{'url':base_url + '/' + name, 'width':256, 'height':454,
+                                'format_id':'original', 'ext':ext, 'vcodec':'vp9' if incompatible else 'h264',
+                                'acodec':'opus' if incompatible else 'aac' if audio else 'none'}],
+                    'subtitles': {'es': [{'url':base_url + '/example.es.srt', 'ext':'srt'}]},
                 }
                 return (self.playlist_result([info, dict(info, id='second')], 'carousel')
                         if source in {'Instagram', 'X'} else info)
@@ -113,18 +126,41 @@ with tempfile.TemporaryDirectory(prefix='videoflow-social-') as directory:
                 video = response.json['video']
                 assert video['source'] == source and video['id'] == 'first' and video['url'] == link
                 assert video['video_options'][0]['value'] == '454'
-                response = client.post('/api/downloads', json={
+                options = {
                     'url':video['url'], 'original_url':link, 'browser':video['browser'], 'video_id':video['id'],
                     'title':video['title'], 'quality':'454', 'format':'mp4', 'mode':'video_audio',
                     'folder':folders[source.lower()],
-                })
+                }
+                if source == 'Instagram':
+                    options['advanced'] = {'subtitles': 'embed', 'language':'es'}
+                if source == 'X':
+                    options['save_path'] = str(root / 'x' / 'elegido.mp4')
+                response = client.post('/api/downloads', json=options)
                 assert response.status_code == 201, response.json
                 task = wait_for_task(client, response.json['download']['id'])
                 assert task['status'] == 'Completado', task
-                streams = subprocess.run([app.find_tool('ffprobe'), '-v', 'error', '-show_entries', 'stream=codec_type',
-                                          '-of', 'json', task['final_path']], capture_output=True, check=True)
+                streams = subprocess.run([app.find_tool('ffprobe'), '-v', 'error', '-show_streams',
+                                          '-show_format', '-of', 'json', task['final_path']], capture_output=True, check=True)
+                output = json.loads(streams.stdout)
+                by_type = {row['codec_type']: row for row in output['streams']}
                 expected = {'video'} if source == 'Reddit' else {'audio','video'}
-                assert {row['codec_type'] for row in json.loads(streams.stdout)['streams']} == expected
+                if source == 'Instagram':
+                    expected.add('subtitle')
+                    assert by_type['subtitle']['codec_name'] == 'mov_text'
+                assert set(by_type) == expected
+                assert 'mp4' in output['format']['format_name'].split(',')
+                assert by_type['video']['codec_name'] == 'h264' and by_type['video']['pix_fmt'] == 'yuv420p'
+                if 'audio' in by_type:
+                    assert by_type['audio']['codec_name'] == 'aac' and by_type['audio']['sample_rate'] == '48000'
+                if source in {'Instagram', 'X'}:
+                    frames = subprocess.check_output([app.find_tool('ffprobe'), '-v', 'error', '-select_streams', 'v:0',
+                                                      '-show_entries', 'frame=best_effort_timestamp', '-of', 'json', task['final_path']])
+                    stamps = [frame['best_effort_timestamp'] for frame in json.loads(frames)['frames']]
+                    intervals = [end - start for start, end in zip(stamps, stamps[1:])]
+                    assert len(intervals) > 5 and max(intervals) - min(intervals) <= 1, intervals
+                if source == 'X':
+                    assert Path(task['final_path']) == Path(options['save_path'])
+                    assert not list(Path(task['folder']).glob('*.webm'))
                 assert len(list(Path(task['folder']).glob('*.mp4'))) == 1
 
             response = client.post('/api/downloads', json={

@@ -66,6 +66,8 @@ Compatible con **Windows 10 (1809 o posterior)** y **Windows 11** de 64 bits. El
 
 En **Inicio → YouTube**, pega un enlace, elige el contenido y el formato en **Descarga directa** y pulsa **Descargar ahora**. Los enlaces que YouTube permite abrir sin sesión pasan a la cola de inmediato. **Analizar video** muestra las pistas y calidades disponibles antes de elegir.
 
+Los videos descargados en **MP4** se preparan con el perfil de **Convertir video**, con H.264, fotogramas a velocidad constante y audio AAC cuando corresponda. La preparación se realiza al terminar la descarga y puede cambiar el tamaño final.
+
 ## Código fuente
 
 Para ejecutar el proyecto, clona o descarga el repositorio en Windows. Ejecuta [`INSTALAR.bat`](INSTALAR.bat) y luego [`INICIAR.bat`](INICIAR.bat). El entorno usa Python 3.11 o posterior, FFmpeg, FFprobe y WebView2. El script usa WinGet para preparar las herramientas que falten, incluido Deno para mejorar la compatibilidad con YouTube.

@@ -899,6 +899,8 @@ class DownloadManager:
         if task.local_path:
             from local_audio import convert
             return convert(task, self.history, find_tool)
+        compatible_mp4 = task.output_format == 'mp4'
+        mp4_source = mp4_staged = None
         try:
             folder = Path(task.folder)
             folder.mkdir(parents=True, exist_ok=True)
@@ -1006,17 +1008,17 @@ class DownloadManager:
                 )
             else:
                 selector = video_selector(task, allow_silent=task.source in SINGLE_VIDEO_POSTS)
+                # Embedded subtitles still use yt-dlp's MP4 subtitle preparation. Other
+                # MP4 jobs can keep the original container until the final encode.
+                needs_converter = not compatible_mp4 or task.advanced.get('subtitles') == 'embed'
+                postprocessors = [{"key": "FFmpegMetadata", "add_metadata": True}]
+                if needs_converter:
+                    postprocessors.insert(0, {"key": "FFmpegVideoConvertor", "preferedformat": task.output_format})
                 common_opts.update(
                     {
                         "format": selector,
-                        "merge_output_format": 'mkv' if task.output_format in {'mov', 'avi'} else task.output_format,
-                        "postprocessors": [
-                            {
-                                "key": "FFmpegVideoConvertor",
-                                "preferedformat": task.output_format,
-                            },
-                            {"key": "FFmpegMetadata", "add_metadata": True},
-                        ],
+                        "merge_output_format": 'mkv' if not needs_converter or task.output_format in {'mov', 'avi'} else task.output_format,
+                        "postprocessors": postprocessors,
                     }
                 )
 
@@ -1058,8 +1060,24 @@ class DownloadManager:
             if task.advanced.get('subtitles', 'none') != 'none' and not info.get('requested_subtitles'):
                 task.phase = 'Video guardado; el idioma de subtítulos elegido no está disponible.'
 
+            if compatible_mp4:
+                downloaded = (info.get('requested_downloads') or [info])[0]
+                downloaded_path = downloaded.get('filepath') or info.get('filepath')
+                source_file = Path(downloaded_path) if downloaded_path else None
+                if (source_file is None or source_file.resolve().parent != folder.resolve()
+                        or not source_file.stem.endswith(f'[{task.id}]') or not source_file.is_file()):
+                    raise RuntimeError('La descarga terminó, pero no se encontró el archivo intermedio.')
+                mp4_source = source_file
             self._wait_if_paused(task)
-            if task.output_format == "vob":
+            if mp4_source is not None:
+                from video_conversion import prepare_downloaded_mp4
+
+                mp4_staged = folder / f'.videoflow [{task.id}].mp4.temp'
+                completion_phase = task.phase
+                prepare_downloaded_mp4(task, mp4_source, mp4_staged, find_tool)
+                task.phase = completion_phase
+                final_file = mp4_staged
+            elif task.output_format == "vob":
                 source_file = self._find_final_file(folder, task.id, "mp4")
                 if not source_file:
                     source_file = self._find_final_file(folder, task.id, "")
@@ -1069,12 +1087,12 @@ class DownloadManager:
             else:
                 final_file = self._find_final_file(folder, task.id, task.output_format)
 
-            if final_file and task.mode == "video_only":
+            if final_file and task.mode == "video_only" and not compatible_mp4:
                 final_file = self._strip_audio(task, final_file)
 
             if not final_file:
                 raise RuntimeError("La descarga terminó, pero no se encontró el archivo final.")
-            if final_file.suffix.lower() != f".{task.output_format}":
+            if not compatible_mp4 and final_file.suffix.lower() != f".{task.output_format}":
                 raise RuntimeError("El archivo descargado no coincide con el formato elegido.")
             if task.output_format == 'ogg':
                 from local_audio import audio_info
@@ -1082,24 +1100,30 @@ class DownloadManager:
                 if not any(stream.get('codec_name') == 'vorbis' and stream.get('codec_type') == 'audio'
                            for stream in output_info.get('streams', [])):
                     raise RuntimeError('El archivo OGG no contiene el audio Vorbis esperado.')
-            if task.save_path:
-                target = Path(task.save_path)
-                if target.exists() and not task.overwrite:
+            if task.save_path or mp4_source is not None:
+                target = Path(task.save_path) if task.save_path else mp4_source.with_suffix('.mp4')
+                replacing_source = target == mp4_source
+                if target.exists() and not (task.overwrite or replacing_source):
                     raise FileExistsError("El archivo elegido ya existe. Usa Guardar como para confirmar si deseas reemplazarlo.")
                 if target.is_dir():
                     raise IsADirectoryError("La ruta elegida corresponde a una carpeta.")
                 self._wait_if_paused(task)
                 self.history.prepare_output(task, final_file, target)
-                final_file.replace(target)
-                for subtitle in folder.glob('*.srt'):
-                    if f'[{task.id}]' in subtitle.name:
-                        subtitle_target = target.with_suffix('.' + subtitle.name.rsplit('.', 2)[-2] + '.srt')
-                        if subtitle_target.exists():
-                            subtitle_target = subtitle_target.with_stem(f'{subtitle_target.stem} [{task.id}]')
-                        subtitle.rename(subtitle_target)
+                if task.overwrite or replacing_source:
+                    final_file.replace(target)
+                else:
+                    final_file.rename(target)
+                if replacing_source:
+                    mp4_source = None
+                if task.save_path:
+                    for subtitle in folder.glob('*.srt'):
+                        if f'[{task.id}]' in subtitle.name:
+                            subtitle_target = target.with_suffix('.' + subtitle.name.rsplit('.', 2)[-2] + '.srt')
+                            if subtitle_target.exists():
+                                subtitle_target = subtitle_target.with_stem(f'{subtitle_target.stem} [{task.id}]')
+                            subtitle.rename(subtitle_target)
                 final_file = target
-
-            if not task.save_path:
+            else:
                 self.history.prepare_output(task, final_file, final_file)
             task.final_path = str(final_file.resolve())
             task.final_size = final_file.stat().st_size
@@ -1125,6 +1149,14 @@ class DownloadManager:
                 task.diagnostic = classify_failure(exc, task.local_path, task.phase, task.progress)
             if task.id not in self.suspended_tasks:
                 self._cleanup_partials(Path(task.folder), task.id)
+        finally:
+            if mp4_staged is not None:
+                mp4_staged.unlink(missing_ok=True)
+            if mp4_source is not None and (task.status == 'Completado' or task.id not in self.suspended_tasks):
+                try:
+                    mp4_source.unlink(missing_ok=True)
+                except OSError:
+                    logging.getLogger(__name__).warning('No se pudo quitar el archivo intermedio de un MP4.')
 
     def _strip_audio(self, task: DownloadTask, source_file: Path) -> Path:
         target_file = source_file.with_name(source_file.stem + ".video-only" + source_file.suffix)

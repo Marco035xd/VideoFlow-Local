@@ -89,8 +89,8 @@ function qualityLabel(format, quality, source = "", mode = "") {
 }
 
 const formatChoices = {
-  video_audio: [["mp4", "MP4"], ["mkv", "MKV"], ["webm", "WEBM"], ["mov", "MOV"], ["avi", "AVI"], ["vob", "VOB"]],
-  video_only: [["mp4", "MP4"], ["mkv", "MKV"], ["webm", "WEBM"], ["mov", "MOV"], ["avi", "AVI"]],
+  video_audio: [["mp4", "MP4 · H.264 + AAC"], ["mkv", "MKV"], ["webm", "WEBM"], ["mov", "MOV"], ["avi", "AVI"], ["vob", "VOB"]],
+  video_only: [["mp4", "MP4 · H.264"], ["mkv", "MKV"], ["webm", "WEBM"], ["mov", "MOV"], ["avi", "AVI"]],
   audio: [["mp3", "MP3"], ["m4a", "M4A"], ["wav", "WAV"], ["flac", "FLAC"], ["ogg", "OGG · Vorbis"]],
 };
 

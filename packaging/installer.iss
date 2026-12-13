@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "1.6.33"
+  #define AppVersion "1.6.34"
 #endif
 #define ProjectRoot SourcePath + ".."
 #ifndef BuildOutput
